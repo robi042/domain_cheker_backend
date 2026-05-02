@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var DomainsController_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DomainsController = void 0;
 const common_1 = require("@nestjs/common");
@@ -18,8 +19,9 @@ const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 const domains_service_1 = require("./domains.service");
 const create_domain_dto_1 = require("./dto/create-domain.dto");
-let DomainsController = class DomainsController {
+let DomainsController = DomainsController_1 = class DomainsController {
     domains;
+    log = new common_1.Logger(DomainsController_1.name);
     constructor(domains) {
         this.domains = domains;
     }
@@ -42,6 +44,7 @@ let DomainsController = class DomainsController {
         return this.domains.triggerIntelligenceRefresh(id, user.sub);
     }
     triggerScan(user, id) {
+        this.log.log(`POST /domains/:id/scan domainId=${id} user=${user.sub}`);
         return this.domains.triggerDiscovery(id, user.sub);
     }
 };
@@ -85,7 +88,7 @@ __decorate([
     __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], DomainsController.prototype, "triggerScan", null);
-exports.DomainsController = DomainsController = __decorate([
+exports.DomainsController = DomainsController = DomainsController_1 = __decorate([
     (0, common_1.Controller)('domains'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     __metadata("design:paramtypes", [domains_service_1.DomainsService])

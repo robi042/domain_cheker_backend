@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Logger, Param, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtUser } from '../../common/decorators/current-user.decorator';
@@ -8,6 +8,8 @@ import { CreateDomainDto } from './dto/create-domain.dto';
 @Controller('domains')
 @UseGuards(JwtAuthGuard)
 export class DomainsController {
+  private readonly log = new Logger(DomainsController.name);
+
   constructor(private readonly domains: DomainsService) {}
 
   @Post()
@@ -41,6 +43,7 @@ export class DomainsController {
   /** Manual re-scan (crt.sh). */
   @Post(':id/scan')
   triggerScan(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    this.log.log(`POST /domains/:id/scan domainId=${id} user=${user.sub}`);
     return this.domains.triggerDiscovery(id, user.sub);
   }
 }

@@ -10,4 +10,5 @@ export declare class StartupConnectionsService implements OnApplicationBootstrap
     private logMongo;
     private whenMongoReady;
     private logRedis;
+    private warnIfRedisEvictionUnsafe;
 }

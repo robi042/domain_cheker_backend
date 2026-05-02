@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
+import Redis from 'ioredis';
 import type { Connection } from 'mongoose';
 import { createRedisFromConfig } from './redis/redis-connection.factory';
 
@@ -71,16 +72,40 @@ export class StartupConnectionsService implements OnApplicationBootstrap {
     try {
       const pong = await client.ping();
       this.logger.log(`Redis connected (${pong})`);
+      await this.warnIfRedisEvictionUnsafe(client);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.error(`Redis not reachable: ${message}`);
       if (message.includes('NOAUTH')) {
         this.logger.error(
-          'Redis expects a password. For Upstash, set REDIS_URL to the full rediss://default:PASSWORD@HOST:6379 string from the console (Redis tab). UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN do not replace this for BullMQ.',
+          'Redis requires AUTH: set REDIS_URL (full redis:// or rediss:// URL including password). REST-only Upstash variables cannot drive BullMQ.',
         );
       }
     } finally {
       client.disconnect();
+    }
+  }
+
+  /** BullMQ breaks under LRU eviction; managed Redis often defaults to volatile-lru. */
+  private async warnIfRedisEvictionUnsafe(client: Redis): Promise<void> {
+    try {
+      const reply = (await client.call(
+        'CONFIG',
+        'GET',
+        'maxmemory-policy',
+      )) as unknown;
+      const flat = Array.isArray(reply) ? reply.map(String) : [];
+      let policy = '';
+      for (let i = 0; i + 1 < flat.length; i += 2) {
+        if (flat[i] === 'maxmemory-policy') policy = flat[i + 1];
+      }
+      if (!policy || policy === 'noeviction') return;
+      this.logger.warn(
+        `Redis maxmemory-policy="${policy}" — BullMQ needs "noeviction" or queues/jobs may not run. ` +
+          `Redis Cloud / Elastic: open your database → Configuration / Advanced → set Eviction to noeviction, then restart this app.`,
+      );
+    } catch {
+      /* CONFIG GET often blocked on managed Redis */
     }
   }
 }

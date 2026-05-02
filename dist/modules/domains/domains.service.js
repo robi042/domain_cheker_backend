@@ -11,23 +11,35 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var DomainsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DomainsService = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const bullmq_1 = require("@nestjs/bullmq");
+const config_1 = require("@nestjs/config");
 const bullmq_2 = require("bullmq");
 const mongoose_2 = require("mongoose");
 const queues_1 = require("../../common/constants/queues");
+const discovery_runner_service_1 = require("../discovery/discovery-runner.service");
 const domain_schema_1 = require("./schemas/domain.schema");
-let DomainsService = class DomainsService {
+let DomainsService = DomainsService_1 = class DomainsService {
     domainModel;
     discoveryQueue;
     intelQueue;
-    constructor(domainModel, discoveryQueue, intelQueue) {
+    config;
+    discoveryRunner;
+    log = new common_1.Logger(DomainsService_1.name);
+    constructor(domainModel, discoveryQueue, intelQueue, config, discoveryRunner) {
         this.domainModel = domainModel;
         this.discoveryQueue = discoveryQueue;
         this.intelQueue = intelQueue;
+        this.config = config;
+        this.discoveryRunner = discoveryRunner;
+    }
+    discoveryRunsInline() {
+        const v = this.config.get('DISCOVERY_RUN_SYNC')?.trim().toLowerCase();
+        return v === '1' || v === 'true' || v === 'yes';
     }
     normalize(name) {
         return name
@@ -45,7 +57,15 @@ let DomainsService = class DomainsService {
                 name,
             });
             const saved = await doc.save();
-            await this.discoveryQueue.add('discover', { domainId: saved._id.toString() }, { jobId: `discovery-${saved._id}-${Date.now()}` });
+            if (this.discoveryRunsInline()) {
+                await this.discoveryRunner.runForDomainId(saved._id.toString());
+                this.log.log(`Discovery ran inline for new domain ${saved.name}`);
+            }
+            else {
+                const jobId = `discovery-${saved._id}-${Date.now()}`;
+                await this.discoveryQueue.add('discover', { domainId: saved._id.toString() }, { jobId });
+                this.log.log(`Queued discovery job ${jobId} for new domain ${saved.name}`);
+            }
             await this.enqueueIntelligence(saved._id.toString());
             return saved;
         }
@@ -77,7 +97,14 @@ let DomainsService = class DomainsService {
     }
     async triggerDiscovery(domainId, userId) {
         await this.findForUser(domainId, userId);
-        await this.discoveryQueue.add('discover', { domainId }, { jobId: `discovery-${domainId}-${Date.now()}` });
+        if (this.discoveryRunsInline()) {
+            await this.discoveryRunner.runForDomainId(domainId);
+            this.log.log(`Discovery ran inline for domain ${domainId}`);
+            return { ok: true };
+        }
+        const jobId = `discovery-${domainId}-${Date.now()}`;
+        await this.discoveryQueue.add('discover', { domainId }, { jobId });
+        this.log.log(`Queued discovery job ${jobId} for domain ${domainId}`);
         return { ok: true };
     }
     async enqueueIntelligence(domainId) {
@@ -106,13 +133,15 @@ let DomainsService = class DomainsService {
     }
 };
 exports.DomainsService = DomainsService;
-exports.DomainsService = DomainsService = __decorate([
+exports.DomainsService = DomainsService = DomainsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(domain_schema_1.Domain.name)),
     __param(1, (0, bullmq_1.InjectQueue)(queues_1.DISCOVERY_QUEUE)),
     __param(2, (0, bullmq_1.InjectQueue)(queues_1.DOMAIN_INTEL_QUEUE)),
     __metadata("design:paramtypes", [mongoose_2.Model,
         bullmq_2.Queue,
-        bullmq_2.Queue])
+        bullmq_2.Queue,
+        config_1.ConfigService,
+        discovery_runner_service_1.DiscoveryRunnerService])
 ], DomainsService);
 //# sourceMappingURL=domains.service.js.map

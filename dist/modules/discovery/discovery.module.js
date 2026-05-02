@@ -8,14 +8,22 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DiscoveryModule = void 0;
 const common_1 = require("@nestjs/common");
+const mongoose_1 = require("@nestjs/mongoose");
+const domain_schema_1 = require("../domains/schemas/domain.schema");
+const subdomains_module_1 = require("../subdomains/subdomains.module");
+const discovery_runner_service_1 = require("./discovery-runner.service");
 const discovery_service_1 = require("./discovery.service");
 let DiscoveryModule = class DiscoveryModule {
 };
 exports.DiscoveryModule = DiscoveryModule;
 exports.DiscoveryModule = DiscoveryModule = __decorate([
     (0, common_1.Module)({
-        providers: [discovery_service_1.DiscoveryService],
-        exports: [discovery_service_1.DiscoveryService],
+        imports: [
+            mongoose_1.MongooseModule.forFeature([{ name: domain_schema_1.Domain.name, schema: domain_schema_1.DomainSchema }]),
+            subdomains_module_1.SubdomainsModule,
+        ],
+        providers: [discovery_service_1.DiscoveryService, discovery_runner_service_1.DiscoveryRunnerService],
+        exports: [discovery_service_1.DiscoveryService, discovery_runner_service_1.DiscoveryRunnerService],
     })
 ], DiscoveryModule);
 //# sourceMappingURL=discovery.module.js.map

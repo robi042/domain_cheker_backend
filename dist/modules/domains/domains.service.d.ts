@@ -1,12 +1,18 @@
+import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Model } from 'mongoose';
+import { DiscoveryRunnerService } from '../discovery/discovery-runner.service';
 import { DomainDocument } from './schemas/domain.schema';
 import { CreateDomainDto } from './dto/create-domain.dto';
 export declare class DomainsService {
     private readonly domainModel;
     private readonly discoveryQueue;
     private readonly intelQueue;
-    constructor(domainModel: Model<DomainDocument>, discoveryQueue: Queue, intelQueue: Queue);
+    private readonly config;
+    private readonly discoveryRunner;
+    private readonly log;
+    constructor(domainModel: Model<DomainDocument>, discoveryQueue: Queue, intelQueue: Queue, config: ConfigService, discoveryRunner: DiscoveryRunnerService);
+    private discoveryRunsInline;
     private normalize;
     create(userId: string, dto: CreateDomainDto): Promise<DomainDocument>;
     list(userId: string): Promise<DomainDocument[]>;

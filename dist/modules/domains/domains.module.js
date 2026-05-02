@@ -9,6 +9,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.DomainsModule = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
+const discovery_module_1 = require("../discovery/discovery.module");
 const domain_schema_1 = require("./schemas/domain.schema");
 const domains_controller_1 = require("./domains.controller");
 const domains_service_1 = require("./domains.service");
@@ -18,7 +19,10 @@ let DomainsModule = class DomainsModule {
 exports.DomainsModule = DomainsModule;
 exports.DomainsModule = DomainsModule = __decorate([
     (0, common_1.Module)({
-        imports: [mongoose_1.MongooseModule.forFeature([{ name: domain_schema_1.Domain.name, schema: domain_schema_1.DomainSchema }])],
+        imports: [
+            mongoose_1.MongooseModule.forFeature([{ name: domain_schema_1.Domain.name, schema: domain_schema_1.DomainSchema }]),
+            discovery_module_1.DiscoveryModule,
+        ],
         controllers: [domains_controller_1.DomainsController],
         providers: [domains_service_1.DomainsService, domain_intelligence_service_1.DomainIntelligenceService],
         exports: [domains_service_1.DomainsService, domain_intelligence_service_1.DomainIntelligenceService],

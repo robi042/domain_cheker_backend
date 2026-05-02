@@ -1,19 +1,35 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectQueue } from '@nestjs/bullmq';
+import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Model, Types } from 'mongoose';
 import { DISCOVERY_QUEUE, DOMAIN_INTEL_QUEUE } from '../../common/constants/queues';
+import { DiscoveryRunnerService } from '../discovery/discovery-runner.service';
 import { Domain, DomainDocument } from './schemas/domain.schema';
 import { CreateDomainDto } from './dto/create-domain.dto';
 
 @Injectable()
 export class DomainsService {
+  private readonly log = new Logger(DomainsService.name);
+
   constructor(
     @InjectModel(Domain.name) private readonly domainModel: Model<DomainDocument>,
     @InjectQueue(DISCOVERY_QUEUE) private readonly discoveryQueue: Queue,
     @InjectQueue(DOMAIN_INTEL_QUEUE) private readonly intelQueue: Queue,
+    private readonly config: ConfigService,
+    private readonly discoveryRunner: DiscoveryRunnerService,
   ) {}
+
+  private discoveryRunsInline(): boolean {
+    const v = this.config.get<string>('DISCOVERY_RUN_SYNC')?.trim().toLowerCase();
+    return v === '1' || v === 'true' || v === 'yes';
+  }
 
   private normalize(name: string): string {
     return name
@@ -32,11 +48,14 @@ export class DomainsService {
         name,
       });
       const saved = await doc.save();
-      await this.discoveryQueue.add(
-        'discover',
-        { domainId: saved._id.toString() },
-        { jobId: `discovery-${saved._id}-${Date.now()}` },
-      );
+      if (this.discoveryRunsInline()) {
+        await this.discoveryRunner.runForDomainId(saved._id.toString());
+        this.log.log(`Discovery ran inline for new domain ${saved.name}`);
+      } else {
+        const jobId = `discovery-${saved._id}-${Date.now()}`;
+        await this.discoveryQueue.add('discover', { domainId: saved._id.toString() }, { jobId });
+        this.log.log(`Queued discovery job ${jobId} for new domain ${saved.name}`);
+      }
       await this.enqueueIntelligence(saved._id.toString());
       return saved;
     } catch (e: unknown) {
@@ -72,11 +91,15 @@ export class DomainsService {
 
   async triggerDiscovery(domainId: string, userId: string): Promise<{ ok: boolean }> {
     await this.findForUser(domainId, userId);
-    await this.discoveryQueue.add(
-      'discover',
-      { domainId },
-      { jobId: `discovery-${domainId}-${Date.now()}` },
-    );
+    if (this.discoveryRunsInline()) {
+      await this.discoveryRunner.runForDomainId(domainId);
+      this.log.log(`Discovery ran inline for domain ${domainId}`);
+      return { ok: true };
+    }
+
+    const jobId = `discovery-${domainId}-${Date.now()}`;
+    await this.discoveryQueue.add('discover', { domainId }, { jobId });
+    this.log.log(`Queued discovery job ${jobId} for domain ${domainId}`);
     return { ok: true };
   }
 

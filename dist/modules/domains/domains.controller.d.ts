@@ -3,6 +3,7 @@ import { DomainsService } from './domains.service';
 import { CreateDomainDto } from './dto/create-domain.dto';
 export declare class DomainsController {
     private readonly domains;
+    private readonly log;
     constructor(domains: DomainsService);
     create(user: JwtUser, dto: CreateDomainDto): Promise<{
         id: string;

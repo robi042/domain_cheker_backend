@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.JobsModule = void 0;
 const common_1 = require("@nestjs/common");
+const queues_module_1 = require("../queues/queues.module");
 const discovery_module_1 = require("../modules/discovery/discovery.module");
 const domains_module_1 = require("../modules/domains/domains.module");
 const notifications_module_1 = require("../modules/notifications/notifications.module");
@@ -24,6 +25,7 @@ exports.JobsModule = JobsModule;
 exports.JobsModule = JobsModule = __decorate([
     (0, common_1.Module)({
         imports: [
+            queues_module_1.QueuesModule,
             domains_module_1.DomainsModule,
             discovery_module_1.DiscoveryModule,
             subdomains_module_1.SubdomainsModule,

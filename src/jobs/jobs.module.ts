@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { QueuesModule } from '../queues/queues.module';
 import { DiscoveryModule } from '../modules/discovery/discovery.module';
 import { DomainsModule } from '../modules/domains/domains.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
@@ -12,6 +13,7 @@ import { SslCronService } from './ssl-cron.service';
 
 @Module({
   imports: [
+    QueuesModule,
     DomainsModule,
     DiscoveryModule,
     SubdomainsModule,

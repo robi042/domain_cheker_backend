@@ -5,6 +5,14 @@ const core_1 = require("@nestjs/core");
 const app_module_1 = require("./app.module");
 async function bootstrap() {
     const app = await core_1.NestFactory.create(app_module_1.AppModule);
+    const httpLog = new common_1.Logger('HTTP');
+    app.use((req, res, next) => {
+        const start = Date.now();
+        res.on('finish', () => {
+            httpLog.log(`${req.method} ${req.originalUrl ?? req.url} ${res.statusCode} +${Date.now() - start}ms`);
+        });
+        next();
+    });
     app.useGlobalPipes(new common_1.ValidationPipe({
         whitelist: true,
         transform: true,
