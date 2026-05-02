@@ -11,16 +11,13 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 var StartupConnectionsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.StartupConnectionsService = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const mongoose_1 = require("@nestjs/mongoose");
-const ioredis_1 = __importDefault(require("ioredis"));
+const redis_connection_factory_1 = require("./redis/redis-connection.factory");
 let StartupConnectionsService = StartupConnectionsService_1 = class StartupConnectionsService {
     mongo;
     config;
@@ -70,25 +67,21 @@ let StartupConnectionsService = StartupConnectionsService_1 = class StartupConne
         });
     }
     async logRedis() {
-        const redisUrl = this.config.get('REDIS_URL')?.trim();
-        const client = redisUrl
-            ? new ioredis_1.default(redisUrl, {
-                maxRetriesPerRequest: 2,
-                connectTimeout: 10_000,
-            })
-            : new ioredis_1.default({
-                host: this.config.get('REDIS_HOST', '127.0.0.1'),
-                port: +this.config.get('REDIS_PORT', '6379'),
-                password: this.config.get('REDIS_PASSWORD') || undefined,
-                maxRetriesPerRequest: 2,
-                connectTimeout: 10_000,
-            });
+        const client = (0, redis_connection_factory_1.createRedisFromConfig)(this.config, {
+            maxRetriesPerRequest: 2,
+            enableReadyCheck: false,
+            connectTimeout: 10_000,
+        });
         try {
             const pong = await client.ping();
             this.logger.log(`Redis connected (${pong})`);
         }
         catch (err) {
-            this.logger.error(`Redis not reachable: ${err instanceof Error ? err.message : err}`);
+            const message = err instanceof Error ? err.message : String(err);
+            this.logger.error(`Redis not reachable: ${message}`);
+            if (message.includes('NOAUTH')) {
+                this.logger.error('Redis expects a password. For Upstash, set REDIS_URL to the full rediss://default:PASSWORD@HOST:6379 string from the console (Redis tab). UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN do not replace this for BullMQ.');
+            }
         }
         finally {
             client.disconnect();

@@ -3,7 +3,6 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
 import { ScheduleModule } from '@nestjs/schedule';
-import Redis from 'ioredis';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { DomainsModule } from './modules/domains/domains.module';
@@ -16,6 +15,7 @@ import { QueuesModule } from './queues/queues.module';
 import { HealthController } from './health.controller';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { UpstashRedisModule } from './redis/upstash-redis.module';
+import { createRedisFromConfig } from './redis/redis-connection.factory';
 import { StartupConnectionsService } from './startup-connections.service';
 
 @Module({
@@ -30,25 +30,12 @@ import { StartupConnectionsService } from './startup-connections.service';
     }),
     BullModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: (config: ConfigService) => {
-        const redisUrl = config.get<string>('REDIS_URL')?.trim();
-        if (redisUrl) {
-          return {
-            connection: new Redis(redisUrl, {
-              maxRetriesPerRequest: null,
-              enableReadyCheck: false,
-            }),
-          };
-        }
-        return {
-          connection: {
-            host: config.get<string>('REDIS_HOST', '127.0.0.1'),
-            port: +config.get<string>('REDIS_PORT', '6379'),
-            password: config.get<string>('REDIS_PASSWORD') || undefined,
-            maxRetriesPerRequest: null,
-          },
-        };
-      },
+      useFactory: (config: ConfigService) => ({
+        connection: createRedisFromConfig(config, {
+          maxRetriesPerRequest: null,
+          enableReadyCheck: false,
+        }),
+      }),
       inject: [ConfigService],
     }),
     UpstashRedisModule,

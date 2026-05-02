@@ -5,9 +5,6 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
@@ -15,7 +12,6 @@ const config_1 = require("@nestjs/config");
 const mongoose_1 = require("@nestjs/mongoose");
 const bullmq_1 = require("@nestjs/bullmq");
 const schedule_1 = require("@nestjs/schedule");
-const ioredis_1 = __importDefault(require("ioredis"));
 const auth_module_1 = require("./modules/auth/auth.module");
 const users_module_1 = require("./modules/users/users.module");
 const domains_module_1 = require("./modules/domains/domains.module");
@@ -28,6 +24,7 @@ const queues_module_1 = require("./queues/queues.module");
 const health_controller_1 = require("./health.controller");
 const dashboard_module_1 = require("./modules/dashboard/dashboard.module");
 const upstash_redis_module_1 = require("./redis/upstash-redis.module");
+const redis_connection_factory_1 = require("./redis/redis-connection.factory");
 const startup_connections_service_1 = require("./startup-connections.service");
 let AppModule = class AppModule {
 };
@@ -45,25 +42,12 @@ exports.AppModule = AppModule = __decorate([
             }),
             bullmq_1.BullModule.forRootAsync({
                 imports: [config_1.ConfigModule],
-                useFactory: (config) => {
-                    const redisUrl = config.get('REDIS_URL')?.trim();
-                    if (redisUrl) {
-                        return {
-                            connection: new ioredis_1.default(redisUrl, {
-                                maxRetriesPerRequest: null,
-                                enableReadyCheck: false,
-                            }),
-                        };
-                    }
-                    return {
-                        connection: {
-                            host: config.get('REDIS_HOST', '127.0.0.1'),
-                            port: +config.get('REDIS_PORT', '6379'),
-                            password: config.get('REDIS_PASSWORD') || undefined,
-                            maxRetriesPerRequest: null,
-                        },
-                    };
-                },
+                useFactory: (config) => ({
+                    connection: (0, redis_connection_factory_1.createRedisFromConfig)(config, {
+                        maxRetriesPerRequest: null,
+                        enableReadyCheck: false,
+                    }),
+                }),
                 inject: [config_1.ConfigService],
             }),
             upstash_redis_module_1.UpstashRedisModule,
