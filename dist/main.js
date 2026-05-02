@@ -17,6 +17,7 @@ async function bootstrap() {
     });
     const port = +(process.env.PORT || '4000');
     await app.listen(port);
+    common_1.Logger.log(`HTTP listening on ${port}`, 'Bootstrap');
 }
 bootstrap();
 //# sourceMappingURL=main.js.map
