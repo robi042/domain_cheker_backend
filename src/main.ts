@@ -11,9 +11,8 @@ async function bootstrap() {
       forbidUnknownValues: false,
     }),
   );
-  const origin = process.env.CORS_ORIGIN || 'http://localhost:3000';
   app.enableCors({
-    origin: origin.split(',').map((s) => s.trim()),
+    origin: true,
     credentials: true,
   });
   const port = +(process.env.PORT || '4000');
